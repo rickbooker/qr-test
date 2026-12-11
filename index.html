@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document verification demo</title>
+<meta name="claude:search" content="A one-page mobile demo that opens from a QR code and shows the registry record for a scanned birth certificate as a plain list of fields. It looks like a clean record card with a status banner.">
+<style>
+/* Layout idea: single narrow column, status banner on top, then a registry record card; demo controls sit apart at the bottom. */
+:root {
+  --bg: #f1f3f2;
+  --card: #ffffff;
+  --ink: #17211f;
+  --muted: #5d6b67;
+  --line: #dbe1df;
+  --accent: #0f5c4d;
+  --ok-bg: #e2f3ea;
+  --ok-ink: #0d5a35;
+  --warn-bg: #fdeacb;
+  --warn-ink: #7a4a00;
+  --diff: #fff1b8;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101514; --card: #182120; --ink: #e8efed; --muted: #9bacA7; --line: #2a3735;
+    --accent: #5fd0b3; --ok-bg: #153626; --ok-ink: #8fe0b5; --warn-bg: #3b2c0f; --warn-ink: #f2c777; --diff: #4a3d0c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101514; --card: #182120; --ink: #e8efed; --muted: #9bacA7; --line: #2a3735;
+  --accent: #5fd0b3; --ok-bg: #153626; --ok-ink: #8fe0b5; --warn-bg: #3b2c0f; --warn-ink: #f2c777; --diff: #4a3d0c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font: 600 1.35rem/1.2 var(--display); margin: 0; text-wrap: balance; }
+.demo-tag { font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.status { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-ink); }
+.status svg { flex: none; margin-top: 2px; }
+.status strong { display: block; font-size: 1.02rem; }
+.status span { font-size: .9rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.card h2 { margin: 0; padding: 14px 16px; font: 600 .78rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+dl { margin: 0; }
+.row { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+dt { font-size: .78rem; color: var(--muted); }
+dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+dd.mono { font-family: var(--mono); font-size: .92rem; }
+.row.group { background: transparent; padding-top: 14px; padding-bottom: 6px; border-bottom: 0; font: 600 .78rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+@media (min-width: 520px) { .row { grid-template-columns: 170px 1fr; gap: 12px; align-items: baseline; } }
+footer { font-size: .78rem; color: var(--muted); }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Birth certificate record</h1>
+    <span class="demo-tag">Synthetic demo data</span>
+  </header>
+
+  <div class="status" role="status" id="status">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l3 3 5-6"/></svg>
+    <div><strong>Record found in registry</strong></div>
+  </div>
+
+  <section class="card" id="record" aria-label="Registry record">
+    <h2>Registry record</h2>
+    <dl id="fields"></dl>
+  </section>
+
+  <footer>All data on this page is invented for a demonstration. It does not describe a real person or an official record.</footer>
+</main>
+
+<script>
+/* Values printed on the sample paper certificate. */
+var PAPER = {
+  reg: "B/DU/023193/2023",
+  receipt: "176057571669320068",
+  name: "TALIYA BEMBELEZA LEKA LEKA KIKUNI",
+  gender: "Female",
+  father: "KIKUNI MATAMBULA",
+  fatherNat: "France",
+  fatherRel: "Christian",
+  mother: "BUSHA KUZA PASCALINE",
+  motherNat: "Congo",
+  motherRel: "Christian",
+  dob: "07/07/2023",
+  dobLetters: "The Seventh of July Two Thousand and Twenty Three",
+  hijri: "1444-12-18",
+  place: "Irani Hospital-Dubai",
+  issued: "02/10/2023",
+  type: "New"
+};
+/* Registry record behind the forged paper: some fields differ from what the paper shows. */
+var FORGED = Object.assign({}, PAPER, {
+  name: "TALIYA BEMBELEZA LEKA KIKUNI",
+  fatherNat: "Congo",
+  dob: "01/07/2023",
+  dobLetters: "The First of July Two Thousand and Twenty Three",
+  hijri: "1444-12-13",
+  place: "Rashid Hospital-Dubai",
+  issued: "05/10/2023"
+});
+var LAYOUT = [
+  ["group", "Registration"],
+  ["reg", "Registration number", true], ["receipt", "Receipt number", true], ["issued", "Date of issue"], ["type", "Type of issue"],
+  ["group", "Child"],
+  ["name", "Name"], ["gender", "Gender"], ["dob", "Date of birth (figures)"], ["dobLetters", "Date of birth (letters)"], ["hijri", "Date of birth (Hijri)"], ["place", "Place of birth"],
+  ["group", "Father"],
+  ["father", "Name"], ["fatherNat", "Nationality"], ["fatherRel", "Religion"],
+  ["group", "Mother"],
+  ["mother", "Name"], ["motherNat", "Nationality"], ["motherRel", "Religion"]
+];
+var current = "valid";
+
+function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function render() {
+  var rec = current === "forged" ? FORGED : PAPER;
+  var html = "";
+  LAYOUT.forEach(function (f) {
+    if (f[0] === "group") { html += '<div class="row group">' + esc(f[1]) + "</div>"; return; }
+    html += '<div class="row"><dt>' + esc(f[1]) + "</dt><dd" + (f[2] ? ' class="mono"' : "") + ">" + esc(rec[f[0]]) + "</dd></div>";
+  });
+  document.getElementById("fields").innerHTML = html;
+}
+function route() {
+  current = location.hash.replace("#", "") === "forged" ? "forged" : "valid";
+  render();
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
